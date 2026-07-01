@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f0f23" />
+    <meta name="description" content="Calculate tips and split bills easily, with a live tip gauge, round-up, and multi-currency support." />
+    <title>Tip Calculator</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%238d64ff'/%3E%3Crect x='6' y='11' width='20' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2'/%3E%3Ccircle cx='16' cy='17' r='2.4' fill='%23ffffff'/%3E%3C/svg%3E" />
+    <style>
+/* BASIC RESET */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #0f0f23;
+  --text: #ffffff;
+  --text-muted: #888;
+  --panel: rgba(255, 255, 255, 0.05);
+  --panel-strong: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.1);
+  --purple: #9264ff;
+  --purple-strong: #8d64ff;
+  --cyan: #64ffda;
+  --cyan-strong: #64edff;
+  --error: #ff6b81;
+  --shadow: rgba(0, 0, 0, 0.3);
+}
+
+/* LIGHT THEME */
+body.light {
+  --bg: #f4f2fb;
+  --text: #1c1a2e;
+  --text-muted: #6b6680;
+  --panel: rgba(255, 255, 255, 0.65);
+  --panel-strong: rgba(255, 255, 255, 0.85);
+  --border: rgba(28, 26, 46, 0.1);
+  --purple: #7c4dff;
+  --purple-strong: #6a3dff;
+  --cyan: #00b8a9;
+  --cyan-strong: #00a99a;
+  --error: #e0304a;
+  --shadow: rgba(90, 70, 150, 0.15);
+}
+
+body {
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  transition: background 0.4s ease, color 0.4s ease;
+}
+
+.container {
+  background: var(--panel);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border-radius: 25px;
+  padding: 2.5rem;
+  width: 100%;
+  max-width: 450px;
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 40px var(--shadow);
+  transition: background 0.4s ease, border-color 0.4s ease;
+}
+
+/* HEADER */
+
+.header {
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.header-titles {
+  flex: 1;
+}
+
+.header h1 {
+  font-size: 2.2rem;
+  color: var(--purple);
+  margin-bottom: 0.5rem;
+  text-shadow: 0 0 20px rgba(141, 100, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.header p {
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.theme-toggle {
+  background: var(--panel-strong);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  width: 44px;
+  height: 44px;
+  font-size: 1.1rem;
+  cursor: pointer;
+  color: var(--text);
+  flex-shrink: 0;
+  transition: transform 0.2s ease-in-out, border-color 0.2s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--purple);
+  transform: translateY(-2px);
+}
+
+.theme-toggle:active {
+  transform: translateY(0) scale(0.95);
+}
+
+/* TIP GAUGE (signature element) */
+
+.gauge-wrap {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  margin: 1.25rem auto 0;
+}
+
+.gauge {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.gauge-track {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 10;
+}
+
+.gauge-fill {
+  fill: none;
+  stroke: url(#gaugeGradientFallback);
+  stroke: var(--cyan);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 376.99;
+  stroke-dashoffset: 376.99;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.5s ease;
+}
+
+.gauge-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.gauge-number {
+  display: flex;
+  align-items: flex-start;
+  line-height: 1;
+}
+
+.gauge-value {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: var(--cyan);
+  line-height: 1;
+  transition: color 0.4s ease;
+}
+
+.gauge-percent {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--cyan);
+  margin-top: 0.2rem;
+  margin-left: 0.1rem;
+  transition: color 0.4s ease;
+}
+
+.gauge-label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 0.2rem;
+}
+
+/* INPUT SECTION */
+
+.input-section {
+  margin-bottom: 1.5rem;
+}
+
+.input-group {
+  margin-bottom: 1.5rem;
+}
+
+.input-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.8rem;
+}
+
+.input-group-header label {
+  margin-bottom: 0;
+}
+
+.input-group label {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.8rem;
+  font-size: 1rem;
+  color: var(--purple);
+  font-weight: 600;
+}
+
+.input-group label .icon {
+  margin-right: 0.5rem;
+  font-size: 1.2rem;
+}
+
+/* ICONS (replace emoji) */
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon svg {
+  width: 1.1em;
+  height: 1.1em;
+  display: block;
+  stroke: currentColor;
+}
+
+.header h1 .icon svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--purple);
+}
+
+.theme-toggle .icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.switch-row .icon svg {
+  width: 1.05em;
+  height: 1.05em;
+}
+
+.copy-btn .icon svg,
+.reset-btn .icon svg {
+  width: 1em;
+  height: 1em;
+  margin-bottom: -0.1em;
+}
+
+.currency-dropdown {
+  position: relative;
+}
+
+.currency-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--panel-strong);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.5rem 0.7rem;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.currency-toggle:hover {
+  border-color: var(--purple-strong);
+}
+
+.currency-toggle:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.currency-toggle .chevron {
+  width: 14px;
+  height: 14px;
+  stroke: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.currency-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(180deg);
+}
+
+.currency-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  width: 220px;
+  max-height: 260px;
+  overflow-y: auto;
+  list-style: none;
+  background: #17162c;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.4rem;
+  box-shadow: 0 20px 45px var(--shadow);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+body.light .currency-list {
+  background: #ffffff;
+}
+
+.currency-list[hidden] {
+  display: none;
+}
+
+.currency-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 9px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  color: var(--text);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.currency-list li .cur-code {
+  font-weight: 700;
+  color: var(--purple);
+  min-width: 38px;
+}
+
+.currency-list li .cur-name {
+  flex: 1;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.currency-list li .cur-symbol {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.currency-list li:hover,
+.currency-list li:focus {
+  background: rgba(140, 91, 255, 0.14);
+  outline: none;
+}
+
+.currency-list li[aria-selected="true"] {
+  background: rgba(100, 255, 218, 0.1);
+  border: 1px solid var(--cyan);
+  padding: 0.5rem 0.65rem;
+}
+
+.currency-list li[aria-selected="true"] .cur-code {
+  color: var(--cyan);
+}
+
+.currency-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.currency-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 8px;
+}
+
+.input-field {
+  position: relative;
+}
+
+.input-field input {
+  width: 100%;
+  padding: 1rem 1.2rem;
+  background: var(--panel-strong);
+  border: 2px solid var(--border);
+  border-radius: 15px;
+  color: var(--text);
+  font-size: 1.1rem;
+  outline: none;
+  caret-color: var(--cyan);
+  transition: all 0.3s ease;
+}
+
+/* Remove mismatched native spinner arrows on number inputs */
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.input-field input:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 15px rgba(128, 100, 255, 0.2);
+  background: var(--panel-strong);
+  transition: all 0.3s ease-in;
+}
+
+.input-field.invalid input {
+  border-color: var(--error);
+  animation: shake 0.35s ease-in-out;
+}
+
+.field-error {
+  min-height: 1.1rem;
+  color: var(--error);
+  font-size: 0.82rem;
+  margin-top: 0.4rem;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+.input-field .currency {
+  position: absolute;
+  left: 1.2rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+  font-size: 1.1rem;
+}
+
+.input-field input.with-currency {
+  padding-left: 2.5rem;
+}
+
+.input-field input.with-stepper {
+  padding-right: 2.5rem;
+}
+
+/* CUSTOM STEPPER (replaces native number spinner) */
+.stepper {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stepper-btn {
+  width: 24px;
+  height: 17px;
+  padding: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+}
+
+.stepper-btn svg {
+  width: 10px;
+  height: 10px;
+  stroke: currentColor;
+  fill: none;
+  pointer-events: none;
+}
+
+.stepper-btn:hover {
+  background: var(--purple);
+  border-color: var(--purple);
+  color: #ffffff;
+}
+
+.stepper-btn:active {
+  transform: scale(0.9);
+}
+
+.stepper-btn:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+
+.tip-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+
+.tip-btn {
+  padding: 0.8rem;
+  background: var(--panel-strong);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease-in-out;
+}
+
+.tip-btn:hover {
+  background: rgba(140, 91, 255, 0.1);
+  border-color: var(--purple-strong);
+  color: var(--cyan);
+  transform: translateY(-2px);
+  transition: all 0.3s ease-in-out;
+}
+
+.tip-btn:active {
+  background: var(--cyan-strong);
+  color: #110f23;
+  border-color: var(--cyan-strong);
+  box-shadow: 0 5px 15px rgba(100, 224, 255, 0.3);
+  transform: translateY(0) scale(0.98);
+  transition: all 0.2s ease-in-out;
+}
+
+.tip-btn.active {
+  background: rgba(91, 222, 255, 0.1);
+  color: var(--cyan);
+  border-color: var(--purple-strong);
+  box-shadow: 0 5px 15px rgba(141, 100, 255, 0.3);
+  transition: all 0.2s ease-in-out;
+}
+
+.tip-btn:focus-visible,
+.people-btn:focus-visible,
+.reset-btn:focus-visible,
+.copy-btn:focus-visible,
+.theme-toggle:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+.people-selector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel-strong);
+  border-radius: 15px;
+  padding: 1rem;
+  border: 2px solid var(--border);
+}
+
+.people-btn {
+  width: 40px;
+  height: 40px;
+  background: var(--panel);
+  border: none;
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 1.2rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.3s ease-in-out;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.people-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.plus:hover:not(:disabled) {
+  background: var(--cyan-strong);
+  color: #0f0f23;
+  transform: scale(1.1);
+  transition: all 0.2s ease-in-out;
+}
+
+.minus:hover:not(:disabled) {
+  background: var(--purple);
+  color: #0f0f23;
+  transform: scale(1.1);
+  transition: all 0.2s ease-in-out;
+}
+
+.people-btn:active:not(:disabled) {
+  transform: scale(0.99);
+  transition: all 0.2s ease-in-out;
+  opacity: 0.7;
+}
+
+.people-count {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: var(--cyan);
+  min-width: 60px;
+  text-align: center;
+}
+
+/* ROUND UP TOGGLE */
+
+.round-up-group {
+  margin-bottom: 0;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--panel-strong);
+  border: 2px solid var(--border);
+  border-radius: 15px;
+  padding: 0.9rem 1rem;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.switch-row .icon {
+  margin-right: 0.5rem;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 26px;
+  flex-shrink: 0;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--border);
+  border-radius: 999px;
+  transition: background 0.25s ease;
+}
+
+.switch-track::before {
+  content: "";
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  left: 3px;
+  top: 3px;
+  background: var(--text);
+  border-radius: 50%;
+  transition: transform 0.25s ease;
+}
+
+.switch input:checked + .switch-track {
+  background: var(--purple);
+}
+
+.switch input:checked + .switch-track::before {
+  transform: translateX(18px);
+  background: #fff;
+}
+
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* RESULTS */
+
+.results {
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 2rem;
+  margin-top: 0.5rem;
+  border: 1px solid var(--border);
+}
+
+.result-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.result-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.result-label {
+  display: flex;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.result-label .icon {
+  margin-right: 0.5rem;
+  font-size: 1.1rem;
+}
+
+.result-value {
+  font-size: 1.3rem;
+  font-weight: bold;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-value.highlight {
+  color: var(--cyan);
+  font-size: 1.5rem;
+}
+
+.custom-tip {
+  margin-top: 1rem;
+}
+
+.custom-tip input {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  background: var(--panel-strong);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-size: 1rem;
+  outline: none;
+  transition: all 0.3s ease;
+  text-align: center;
+  caret-color: var(--cyan);
+}
+
+.custom-tip input.with-stepper {
+  padding-right: 2.5rem;
+}
+
+.custom-tip input:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 10px rgba(100, 255, 218, 0.2);
+}
+
+/* ACTIONS */
+
+.action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+  margin-top: 1.5rem;
+}
+
+.copy-btn,
+.reset-btn {
+  width: 100%;
+  padding: 1rem;
+  background: var(--panel-strong);
+  border: 2px solid var(--border);
+  border-radius: 15px;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease-in-out;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.copy-btn:hover,
+.reset-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  transform: translateY(-2px);
+  transition: all 0.2s ease-in-out;
+}
+
+.copy-btn:active,
+.reset-btn:active {
+  transform: translateY(0) scale(0.98);
+  transition: all 0.2s ease-in-out;
+}
+
+/* TOAST */
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 30px;
+  transform: translate(-50%, 20px);
+  background: var(--panel-strong);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.75rem 1.25rem;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  box-shadow: 0 10px 25px var(--shadow);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* REDUCED MOTION */
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .container {
+    padding: 2rem 1.5rem;
+    margin: 10px;
+  }
+
+  .header h1 {
+    font-size: 1.8rem;
+  }
+
+  .header-top {
+    align-items: center;
+  }
+
+  .gauge-wrap {
+    width: 120px;
+    height: 120px;
+  }
+
+  .gauge-value {
+    font-size: 1.6rem;
+  }
+
+  .tip-buttons {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .people-selector {
+    padding: 0.8rem;
+  }
+
+  .people-btn {
+    width: 35px;
+    height: 35px;
+    font-size: 1rem;
+  }
+
+  .action-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+    </style>
+  </head>
+  <body>
+    <!-- CONTAINER -->
+    <div class="container">
+      <!-- HEADER -->
+      <div class="header">
+        <div class="header-top">
+          <div class="header-titles">
+            <!-- TITLE -->
+            <h1>
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
+              </span>
+              Tip Calculator
+            </h1>
+            <!-- DESCRIPTION -->
+            <p>Calculate tips and split bills easily</p>
+          </div>
+          <!-- THEME TOGGLE -->
+          <button
+            class="theme-toggle"
+            id="themeToggle"
+            type="button"
+            aria-label="Switch to light theme"
+            aria-pressed="false">
+            <span class="icon" aria-hidden="true" id="themeIcon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </span>
+          </button>
+        </div>
+
+        <!-- TIP GAUGE (signature element) -->
+        <div class="gauge-wrap" aria-hidden="true">
+          <svg class="gauge" viewBox="0 0 140 140">
+            <circle class="gauge-track" cx="70" cy="70" r="60" />
+            <circle class="gauge-fill" id="gaugeFill" cx="70" cy="70" r="60" />
+          </svg>
+          <div class="gauge-center">
+            <div class="gauge-number">
+              <span class="gauge-value" id="gaugeValue">15</span><span class="gauge-percent">%</span>
+            </div>
+            <span class="gauge-label">tip</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- INPUT SECTION -->
+      <div class="input-section">
+        <!-- BILL AMOUNT -->
+        <div class="input-group">
+          <div class="input-group-header">
+            <!-- TITLE -->
+            <label for="billAmount">
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+              </span>
+              Bill Amount
+            </label>
+            <!-- CURRENCY SELECTOR -->
+            <div class="currency-dropdown" id="currencyDropdown">
+              <button
+                type="button"
+                class="currency-toggle"
+                id="currencyToggle"
+                aria-haspopup="listbox"
+                aria-expanded="false">
+                <span id="currencyToggleLabel">USD $</span>
+                <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              <ul class="currency-list" id="currencyList" role="listbox" aria-label="Currency" tabindex="-1" hidden>
+                <li role="option" data-code="USD" data-symbol="$" aria-selected="true" tabindex="0"><span class="cur-code">USD</span><span class="cur-name">US Dollar</span><span class="cur-symbol">$</span></li>
+                <li role="option" data-code="EUR" data-symbol="€" aria-selected="false" tabindex="-1"><span class="cur-code">EUR</span><span class="cur-name">Euro</span><span class="cur-symbol">€</span></li>
+                <li role="option" data-code="GBP" data-symbol="£" aria-selected="false" tabindex="-1"><span class="cur-code">GBP</span><span class="cur-name">British Pound</span><span class="cur-symbol">£</span></li>
+                <li role="option" data-code="JPY" data-symbol="¥" aria-selected="false" tabindex="-1"><span class="cur-code">JPY</span><span class="cur-name">Japanese Yen</span><span class="cur-symbol">¥</span></li>
+                <li role="option" data-code="CNY" data-symbol="¥" aria-selected="false" tabindex="-1"><span class="cur-code">CNY</span><span class="cur-name">Chinese Yuan</span><span class="cur-symbol">¥</span></li>
+                <li role="option" data-code="INR" data-symbol="₹" aria-selected="false" tabindex="-1"><span class="cur-code">INR</span><span class="cur-name">Indian Rupee</span><span class="cur-symbol">₹</span></li>
+                <li role="option" data-code="BDT" data-symbol="৳" aria-selected="false" tabindex="-1"><span class="cur-code">BDT</span><span class="cur-name">Bangladeshi Taka</span><span class="cur-symbol">৳</span></li>
+                <li role="option" data-code="PKR" data-symbol="₨" aria-selected="false" tabindex="-1"><span class="cur-code">PKR</span><span class="cur-name">Pakistani Rupee</span><span class="cur-symbol">₨</span></li>
+                <li role="option" data-code="AUD" data-symbol="A$" aria-selected="false" tabindex="-1"><span class="cur-code">AUD</span><span class="cur-name">Australian Dollar</span><span class="cur-symbol">A$</span></li>
+                <li role="option" data-code="CAD" data-symbol="C$" aria-selected="false" tabindex="-1"><span class="cur-code">CAD</span><span class="cur-name">Canadian Dollar</span><span class="cur-symbol">C$</span></li>
+                <li role="option" data-code="CHF" data-symbol="CHF" aria-selected="false" tabindex="-1"><span class="cur-code">CHF</span><span class="cur-name">Swiss Franc</span><span class="cur-symbol">CHF</span></li>
+                <li role="option" data-code="HKD" data-symbol="HK$" aria-selected="false" tabindex="-1"><span class="cur-code">HKD</span><span class="cur-name">Hong Kong Dollar</span><span class="cur-symbol">HK$</span></li>
+                <li role="option" data-code="SGD" data-symbol="S$" aria-selected="false" tabindex="-1"><span class="cur-code">SGD</span><span class="cur-name">Singapore Dollar</span><span class="cur-symbol">S$</span></li>
+                <li role="option" data-code="NZD" data-symbol="NZ$" aria-selected="false" tabindex="-1"><span class="cur-code">NZD</span><span class="cur-name">New Zealand Dollar</span><span class="cur-symbol">NZ$</span></li>
+                <li role="option" data-code="SEK" data-symbol="kr" aria-selected="false" tabindex="-1"><span class="cur-code">SEK</span><span class="cur-name">Swedish Krona</span><span class="cur-symbol">kr</span></li>
+                <li role="option" data-code="NOK" data-symbol="kr" aria-selected="false" tabindex="-1"><span class="cur-code">NOK</span><span class="cur-name">Norwegian Krone</span><span class="cur-symbol">kr</span></li>
+                <li role="option" data-code="DKK" data-symbol="kr" aria-selected="false" tabindex="-1"><span class="cur-code">DKK</span><span class="cur-name">Danish Krone</span><span class="cur-symbol">kr</span></li>
+                <li role="option" data-code="PLN" data-symbol="zł" aria-selected="false" tabindex="-1"><span class="cur-code">PLN</span><span class="cur-name">Polish Zloty</span><span class="cur-symbol">zł</span></li>
+                <li role="option" data-code="CZK" data-symbol="Kč" aria-selected="false" tabindex="-1"><span class="cur-code">CZK</span><span class="cur-name">Czech Koruna</span><span class="cur-symbol">Kč</span></li>
+                <li role="option" data-code="HUF" data-symbol="Ft" aria-selected="false" tabindex="-1"><span class="cur-code">HUF</span><span class="cur-name">Hungarian Forint</span><span class="cur-symbol">Ft</span></li>
+                <li role="option" data-code="RUB" data-symbol="₽" aria-selected="false" tabindex="-1"><span class="cur-code">RUB</span><span class="cur-name">Russian Ruble</span><span class="cur-symbol">₽</span></li>
+                <li role="option" data-code="TRY" data-symbol="₺" aria-selected="false" tabindex="-1"><span class="cur-code">TRY</span><span class="cur-name">Turkish Lira</span><span class="cur-symbol">₺</span></li>
+                <li role="option" data-code="ZAR" data-symbol="R" aria-selected="false" tabindex="-1"><span class="cur-code">ZAR</span><span class="cur-name">South African Rand</span><span class="cur-symbol">R</span></li>
+                <li role="option" data-code="AED" data-symbol="د.إ" aria-selected="false" tabindex="-1"><span class="cur-code">AED</span><span class="cur-name">UAE Dirham</span><span class="cur-symbol">د.إ</span></li>
+                <li role="option" data-code="SAR" data-symbol="﷼" aria-selected="false" tabindex="-1"><span class="cur-code">SAR</span><span class="cur-name">Saudi Riyal</span><span class="cur-symbol">﷼</span></li>
+                <li role="option" data-code="QAR" data-symbol="﷼" aria-selected="false" tabindex="-1"><span class="cur-code">QAR</span><span class="cur-name">Qatari Riyal</span><span class="cur-symbol">﷼</span></li>
+                <li role="option" data-code="KWD" data-symbol="د.ك" aria-selected="false" tabindex="-1"><span class="cur-code">KWD</span><span class="cur-name">Kuwaiti Dinar</span><span class="cur-symbol">د.ك</span></li>
+                <li role="option" data-code="ILS" data-symbol="₪" aria-selected="false" tabindex="-1"><span class="cur-code">ILS</span><span class="cur-name">Israeli Shekel</span><span class="cur-symbol">₪</span></li>
+                <li role="option" data-code="EGP" data-symbol="£" aria-selected="false" tabindex="-1"><span class="cur-code">EGP</span><span class="cur-name">Egyptian Pound</span><span class="cur-symbol">£</span></li>
+                <li role="option" data-code="NGN" data-symbol="₦" aria-selected="false" tabindex="-1"><span class="cur-code">NGN</span><span class="cur-name">Nigerian Naira</span><span class="cur-symbol">₦</span></li>
+                <li role="option" data-code="KES" data-symbol="KSh" aria-selected="false" tabindex="-1"><span class="cur-code">KES</span><span class="cur-name">Kenyan Shilling</span><span class="cur-symbol">KSh</span></li>
+                <li role="option" data-code="KRW" data-symbol="₩" aria-selected="false" tabindex="-1"><span class="cur-code">KRW</span><span class="cur-name">South Korean Won</span><span class="cur-symbol">₩</span></li>
+                <li role="option" data-code="THB" data-symbol="฿" aria-selected="false" tabindex="-1"><span class="cur-code">THB</span><span class="cur-name">Thai Baht</span><span class="cur-symbol">฿</span></li>
+                <li role="option" data-code="IDR" data-symbol="Rp" aria-selected="false" tabindex="-1"><span class="cur-code">IDR</span><span class="cur-name">Indonesian Rupiah</span><span class="cur-symbol">Rp</span></li>
+                <li role="option" data-code="MYR" data-symbol="RM" aria-selected="false" tabindex="-1"><span class="cur-code">MYR</span><span class="cur-name">Malaysian Ringgit</span><span class="cur-symbol">RM</span></li>
+                <li role="option" data-code="PHP" data-symbol="₱" aria-selected="false" tabindex="-1"><span class="cur-code">PHP</span><span class="cur-name">Philippine Peso</span><span class="cur-symbol">₱</span></li>
+                <li role="option" data-code="VND" data-symbol="₫" aria-selected="false" tabindex="-1"><span class="cur-code">VND</span><span class="cur-name">Vietnamese Dong</span><span class="cur-symbol">₫</span></li>
+                <li role="option" data-code="BRL" data-symbol="R$" aria-selected="false" tabindex="-1"><span class="cur-code">BRL</span><span class="cur-name">Brazilian Real</span><span class="cur-symbol">R$</span></li>
+                <li role="option" data-code="MXN" data-symbol="$" aria-selected="false" tabindex="-1"><span class="cur-code">MXN</span><span class="cur-name">Mexican Peso</span><span class="cur-symbol">$</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- INPUT -->
+          <div class="input-field">
+            <span class="currency" id="currencySymbol">$</span>
+            <input
+              type="number"
+              id="billAmount"
+              class="with-currency with-stepper"
+              placeholder="00.00"
+              step="0.01"
+              min="0"
+              inputmode="decimal"
+              aria-describedby="billError" />
+            <div class="stepper">
+              <button type="button" class="stepper-btn up" data-target="billAmount" data-step="1" aria-label="Increase bill amount">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
+              </button>
+              <button type="button" class="stepper-btn down" data-target="billAmount" data-step="1" aria-label="Decrease bill amount">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+            </div>
+          </div>
+          <p class="field-error" id="billError" role="alert"></p>
+        </div>
+
+        <!-- TIP PERCENTAGE -->
+        <div class="input-group">
+          <!-- TITLE -->
+          <label id="tipLabel">
+            <span class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5A5.5 5.5 0 1 0 6.5 12.5c.8.8 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg>
+            </span>
+            Select Tip %
+          </label>
+
+          <!-- TIP PERCENTAGE OPTION BUTTONS -->
+          <div class="tip-buttons" role="group" aria-labelledby="tipLabel">
+            <!-- 10% -->
+            <button class="tip-btn" data-tip="10" type="button">10%</button>
+            <!-- 15% -->
+            <button class="tip-btn" data-tip="15" type="button">15%</button>
+            <!-- 18% -->
+            <button class="tip-btn" data-tip="18" type="button">18%</button>
+            <!-- 20% -->
+            <button class="tip-btn" data-tip="20" type="button">20%</button>
+            <!-- 25% -->
+            <button class="tip-btn" data-tip="25" type="button">25%</button>
+            <!-- 30% -->
+            <button class="tip-btn" data-tip="30" type="button">30%</button>
+          </div>
+
+          <!-- CUSTOM TIP OPTION -->
+          <div class="custom-tip">
+            <div class="input-field">
+              <input
+                type="number"
+                id="customTip"
+                class="with-stepper"
+                placeholder="Custom tip %"
+                min="0"
+                max="100"
+                inputmode="decimal"
+                aria-label="Custom tip percentage" />
+              <div class="stepper">
+                <button type="button" class="stepper-btn up" data-target="customTip" data-step="1" aria-label="Increase custom tip percentage">
+                  <svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
+                </button>
+                <button type="button" class="stepper-btn down" data-target="customTip" data-step="1" aria-label="Decrease custom tip percentage">
+                  <svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- NUMBER OF PEOPLE -->
+        <div class="input-group">
+          <!-- TITLE -->
+          <label id="peopleLabel">
+            <span class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </span>
+            Number of People
+          </label>
+
+          <!-- PEOPLE SELECTOR OPTION -->
+          <div class="people-selector" role="group" aria-labelledby="peopleLabel">
+            <!-- MINUS BUTTON -->
+            <button class="people-btn minus" id="decreasePeople" type="button" aria-label="Decrease number of people">−</button>
+            <!-- PEOPLE COUNT  -->
+            <span class="people-count" id="peopleCount" aria-live="polite">1</span>
+            <!-- PLUS BUTTON -->
+            <button class="people-btn plus" id="increasePeople" type="button" aria-label="Increase number of people">+</button>
+          </div>
+        </div>
+
+        <!-- ROUND UP TOGGLE -->
+        <div class="input-group round-up-group">
+          <label class="switch-row" for="roundUpToggle">
+            <span>
+              <span class="icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+              </span>
+              Round up total
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="roundUpToggle" />
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <!-- RESULTS -->
+      <div class="results" aria-live="polite">
+        <!-- TIP AMOUNT -->
+        <div class="result-row">
+          <div class="result-label">
+            <span class="icon">+</span>
+            Tip Amount
+          </div>
+          <!-- TIP AMOUNT OUTPUT -->
+          <div class="result-value" id="tipAmount">$00.00</div>
+        </div>
+
+        <!-- TOTAL AMOUNT -->
+        <div class="result-row">
+          <div class="result-label">
+            <span class="icon">=</span>
+            Total Amount
+          </div>
+          <!-- TOTAL OUTPUT -->
+          <div class="result-value highlight" id="totalAmount">$00.00</div>
+        </div>
+
+        <!-- PER PERSON -->
+        <div class="result-row">
+          <div class="result-label">
+            <span class="icon">÷</span>
+            Per Person
+          </div>
+          <!-- PER PERSON AMOUNT -->
+          <div class="result-value" id="perPersonAmount">$00.00</div>
+        </div>
+
+        <!-- TIP PER-PERSON -->
+        <div class="result-row">
+          <div class="result-label">
+            <span class="icon">•</span>
+            Tip Per Person
+          </div>
+          <!-- TIP PER-PERSON AMOUNT -->
+          <div class="result-value" id="tipPerPerson">$00.00</div>
+        </div>
+      </div>
+
+      <!-- ACTION BUTTONS -->
+      <div class="action-row">
+        <!-- COPY SUMMARY BUTTON -->
+        <button class="copy-btn" id="copyBtn" type="button">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+          </span>
+          Copy Summary
+        </button>
+        <!-- RESET BUTTON -->
+        <button class="reset-btn" id="resetBtn" type="button">
+          <span class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          </span>
+          Reset All
+        </button>
+      </div>
+
+      <!-- TOAST -->
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- JS -->
+    <script>
+// DOM ELEMENTS
+const billAmountInput = document.getElementById("billAmount");
+const billErrorEl = document.getElementById("billError");
+const customTipInput = document.getElementById("customTip");
+const peopleCount = document.getElementById("peopleCount");
+const decreasePeopleBtn = document.getElementById("decreasePeople");
+const increasePeopleBtn = document.getElementById("increasePeople");
+const resetBtn = document.getElementById("resetBtn");
+const copyBtn = document.getElementById("copyBtn");
+const themeToggle = document.getElementById("themeToggle");
+const currencyToggle = document.getElementById("currencyToggle");
+const currencyToggleLabel = document.getElementById("currencyToggleLabel");
+const currencyList = document.getElementById("currencyList");
+const currencyDropdown = document.getElementById("currencyDropdown");
+const currencySymbolEl = document.getElementById("currencySymbol");
+const roundUpToggle = document.getElementById("roundUpToggle");
+const toastEl = document.getElementById("toast");
+
+// GAUGE ELEMENTS
+const gaugeFill = document.getElementById("gaugeFill");
+const gaugeValue = document.getElementById("gaugeValue");
+const GAUGE_CIRCUMFERENCE = 376.99; // 2 * PI * 60
+
+// RESULT ELEMENTS
+const tipAmountDisplay = document.getElementById("tipAmount");
+const totalAmountDisplay = document.getElementById("totalAmount");
+const perPersonAmountDisplay = document.getElementById("perPersonAmount");
+const tipPerPersonDisplay = document.getElementById("tipPerPerson");
+
+// TIP BUTTONS
+const tipButtons = document.querySelectorAll(".tip-btn");
+
+// DEFAULT VALUES
+let billAmount = 0;
+let tipPercentage = 15;
+let numberOfPeople = 1;
+let currencySymbol = "$";
+let toastTimeout = null;
+
+// FORMAT CURRENCY
+function formatCurrency(amount) {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  return currencySymbol + safeAmount.toFixed(2);
+}
+
+// VALIDATE BILL INPUT
+function validateBillInput() {
+  const rawValue = billAmountInput.value;
+  const parsed = parseFloat(rawValue);
+  const field = billAmountInput.parentElement;
+
+  if (rawValue !== "" && (isNaN(parsed) || parsed < 0)) {
+    field.classList.add("invalid");
+    billErrorEl.textContent = "Enter a bill amount of 0 or more.";
+    return 0;
+  }
+
+  field.classList.remove("invalid");
+  billErrorEl.textContent = "";
+  return isNaN(parsed) ? 0 : parsed;
+}
+
+// UPDATE GAUGE
+function updateGauge(percentage) {
+  const clamped = Math.max(0, Math.min(100, percentage));
+  const offset = GAUGE_CIRCUMFERENCE * (1 - clamped / 100);
+  gaugeFill.style.strokeDashoffset = offset;
+  gaugeValue.textContent = Number.isInteger(percentage)
+    ? percentage
+    : percentage.toFixed(1);
+
+  // Color shifts: low tip = purple, mid = cyan, high = warm highlight
+  let color = "var(--cyan)";
+  if (percentage < 10) color = "var(--purple)";
+  else if (percentage >= 25) color = "#ffd166";
+  gaugeFill.style.stroke = color;
+  gaugeValue.style.color = color;
+}
+
+// TIP CALCULATE
+function calculateTip() {
+  billAmount = validateBillInput();
+  const tipAmount = (billAmount * tipPercentage) / 100;
+  let totalAmount = billAmount + tipAmount;
+
+  if (roundUpToggle.checked && totalAmount > 0) {
+    totalAmount = Math.ceil(totalAmount);
+  }
+
+  const perPersonAmount = totalAmount / numberOfPeople;
+  const tipPerPerson = tipAmount / numberOfPeople;
+
+  tipAmountDisplay.textContent = formatCurrency(tipAmount);
+  totalAmountDisplay.textContent = formatCurrency(totalAmount);
+  perPersonAmountDisplay.textContent = formatCurrency(perPersonAmount);
+  tipPerPersonDisplay.textContent = formatCurrency(tipPerPerson);
+
+  updateGauge(tipPercentage);
+}
+
+// ACTIVE TIP BUTTON
+function setActiveTipButton(percentage) {
+  tipButtons.forEach((btn) => {
+    btn.classList.toggle("active", parseInt(btn.dataset.tip) === percentage);
+  });
+}
+
+// PEOPLE COUNTER
+function updatePeopleCount(change) {
+  numberOfPeople = Math.max(1, numberOfPeople + change);
+  peopleCount.textContent = numberOfPeople;
+  decreasePeopleBtn.disabled = numberOfPeople <= 1;
+  calculateTip();
+}
+
+// TOAST NOTIFICATION
+function showToast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
+    toastEl.classList.remove("show");
+  }, 2200);
+}
+
+// COPY SUMMARY
+function copySummary() {
+  const summary =
+    `Bill: ${formatCurrency(billAmount)}\n` +
+    `Tip (${tipPercentage}%): ${tipAmountDisplay.textContent}\n` +
+    `Total: ${totalAmountDisplay.textContent}\n` +
+    `People: ${numberOfPeople}\n` +
+    `Per person: ${perPersonAmountDisplay.textContent} (tip ${tipPerPersonDisplay.textContent})`;
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard
+      .writeText(summary)
+      .then(() => showToast("Summary copied to clipboard"))
+      .catch(() => showToast("Couldn't copy — try again"));
+  } else {
+    showToast("Clipboard not available");
+  }
+}
+
+// RESET ALL BUTTON
+function resetAll() {
+  billAmount = 0;
+  tipPercentage = 15;
+  numberOfPeople = 1;
+
+  billAmountInput.value = "";
+  customTipInput.value = "";
+  peopleCount.textContent = "1";
+  decreasePeopleBtn.disabled = true;
+  roundUpToggle.checked = false;
+
+  billAmountInput.parentElement.classList.remove("invalid");
+  billErrorEl.textContent = "";
+
+  setActiveTipButton(15);
+  calculateTip();
+  billAmountInput.focus();
+}
+
+// THEME TOGGLE
+const MOON_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+const SUN_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+
+function applyTheme(isLight) {
+  document.body.classList.toggle("light", isLight);
+  themeToggle.setAttribute("aria-pressed", String(isLight));
+  themeToggle.setAttribute(
+    "aria-label",
+    isLight ? "Switch to dark theme" : "Switch to light theme"
+  );
+  document.getElementById("themeIcon").innerHTML = isLight ? SUN_ICON : MOON_ICON;
+}
+
+// CURRENCY DROPDOWN
+const currencyOptions = Array.from(currencyList.querySelectorAll("li"));
+
+function openCurrencyList() {
+  currencyList.hidden = false;
+  currencyToggle.setAttribute("aria-expanded", "true");
+}
+
+function closeCurrencyList() {
+  currencyList.hidden = true;
+  currencyToggle.setAttribute("aria-expanded", "false");
+}
+
+function toggleCurrencyList() {
+  if (currencyList.hidden) {
+    openCurrencyList();
+  } else {
+    closeCurrencyList();
+  }
+}
+
+function selectCurrency(option) {
+  currencyOptions.forEach((li) => {
+    li.setAttribute("aria-selected", "false");
+    li.tabIndex = -1;
+  });
+  option.setAttribute("aria-selected", "true");
+  option.tabIndex = 0;
+
+  currencySymbol = option.dataset.symbol;
+  currencyToggleLabel.textContent = `${option.dataset.code} ${currencySymbol}`;
+  currencySymbolEl.textContent = currencySymbol;
+  closeCurrencyList();
+  currencyToggle.focus();
+  calculateTip();
+}
+
+currencyToggle.addEventListener("click", toggleCurrencyList);
+
+currencyOptions.forEach((option) => {
+  option.addEventListener("click", () => selectCurrency(option));
+  option.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      selectCurrency(option);
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      const next = option.nextElementSibling;
+      if (next) next.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const prev = option.previousElementSibling;
+      if (prev) prev.focus();
+    } else if (e.key === "Escape") {
+      closeCurrencyList();
+      currencyToggle.focus();
+    }
+  });
+});
+
+document.addEventListener("click", (e) => {
+  if (!currencyDropdown.contains(e.target)) {
+    closeCurrencyList();
+  }
+});
+
+currencyToggle.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    openCurrencyList();
+    const selected = currencyList.querySelector('[aria-selected="true"]');
+    (selected || currencyOptions[0]).focus();
+  } else if (e.key === "Escape") {
+    closeCurrencyList();
+  }
+});
+
+// CUSTOM STEPPER (replaces native number input spinner)
+function stepInput(input, direction, step) {
+  let value = parseFloat(input.value);
+  if (isNaN(value)) value = 0;
+  value += direction * step;
+
+  if (input.min !== "") value = Math.max(parseFloat(input.min), value);
+  if (input.max !== "") value = Math.min(parseFloat(input.max), value);
+
+  // avoid floating point artifacts like 10.300000000000001
+  value = Math.round(value * 100) / 100;
+
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function initSteppers() {
+  document.querySelectorAll(".stepper-btn").forEach((btn) => {
+    const target = document.getElementById(btn.dataset.target);
+    const step = parseFloat(btn.dataset.step) || 1;
+    const direction = btn.classList.contains("up") ? 1 : -1;
+
+    btn.addEventListener("click", () => {
+      stepInput(target, direction, step);
+      target.focus();
+    });
+  });
+}
+
+// INPUT EFFECTS
+function addInputEffects() {
+  document.querySelectorAll("input").forEach((input) => {
+    input.addEventListener("focus", () => {
+      input.parentElement.style.transform = "translateY(-2px)";
+    });
+    input.addEventListener("blur", () => {
+      input.parentElement.style.transform = "translateY(0)";
+    });
+  });
+}
+
+// SETUP EVENTS
+window.onload = () => {
+  billAmountInput.addEventListener("input", calculateTip);
+
+  tipButtons.forEach((btn) => {
+    btn.addEventListener("click", function () {
+      tipPercentage = parseInt(this.dataset.tip);
+      setActiveTipButton(tipPercentage);
+      customTipInput.value = "";
+      calculateTip();
+    });
+  });
+
+  customTipInput.addEventListener("input", function () {
+    if (this.value === "") {
+      // Fall back to the default 15% preset when the custom field is cleared
+      tipPercentage = 15;
+      setActiveTipButton(15);
+      calculateTip();
+      return;
+    }
+
+    const customTip = Math.max(0, parseFloat(this.value) || 0);
+    tipPercentage = customTip;
+    tipButtons.forEach((btn) => btn.classList.remove("active"));
+    calculateTip();
+  });
+
+  decreasePeopleBtn.addEventListener("click", () => updatePeopleCount(-1));
+  increasePeopleBtn.addEventListener("click", () => updatePeopleCount(1));
+  resetBtn.addEventListener("click", resetAll);
+  copyBtn.addEventListener("click", copySummary);
+  roundUpToggle.addEventListener("change", calculateTip);
+  themeToggle.addEventListener("click", () => {
+    applyTheme(!document.body.classList.contains("light"));
+  });
+
+  decreasePeopleBtn.disabled = true;
+  setActiveTipButton(15);
+  calculateTip();
+  billAmountInput.focus();
+  addInputEffects();
+  initSteppers();
+};
+
+    </script>
+  </body>
+</html>
